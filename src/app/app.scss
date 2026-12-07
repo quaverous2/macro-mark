@@ -15,13 +15,14 @@
   text-decoration: none;
 }
 .storage-strip--pending {
-  background: #fff2d9;
-  color: #714b00;
+  background: var(--warning-soft);
+  color: var(--warning-ink);
 }
 .app-header {
   align-items: center;
   border-bottom: 1px solid var(--border);
   display: flex;
+  gap: 1rem;
   justify-content: space-between;
   min-height: 4.25rem;
   padding: 0 max(1.25rem, calc((100vw - 70rem) / 2));
@@ -32,6 +33,40 @@
   font-weight: 800;
   letter-spacing: -0.04em;
   text-decoration: none;
+}
+.header-actions {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+}
+.theme-toggle {
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 0.75rem;
+  color: var(--ink);
+  cursor: pointer;
+  display: inline-flex;
+  flex-shrink: 0;
+  font-size: 0.875rem;
+  font-weight: 700;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+}
+.theme-toggle:hover,
+.theme-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-strong);
+  color: var(--accent-strong);
+}
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 3px;
+}
+.theme-toggle svg {
+  height: 1.125rem;
+  width: 1.125rem;
 }
 .desktop-nav,
 .mobile-nav {
@@ -61,11 +96,11 @@
 }
 .toast {
   animation: toast-enter 180ms ease-out;
-  background: #e5f7ec;
-  border: 1px solid #9bd6ae;
+  background: var(--success-soft);
+  border: 1px solid var(--success-border);
   border-radius: 0.75rem;
   bottom: 5.5rem;
-  color: #176b35;
+  color: var(--success-ink);
   font-weight: 700;
   left: 50%;
   margin: 0;

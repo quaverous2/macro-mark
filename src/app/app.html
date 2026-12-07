@@ -1,18 +1,40 @@
+<header class="app-header">
+  <a routerLink="/" class="brand" aria-label="MacroMark home">MacroMark</a>
+  <div class="header-actions">
+    @if (!persistenceSyncService.needsSetup()) {
+      <nav class="desktop-nav" aria-label="Main navigation">
+        <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
+          >Today</a
+        >
+        <a routerLink="/foods" routerLinkActive="active">Foods</a>
+        <a routerLink="/history" routerLinkActive="active">History</a>
+        <a routerLink="/data" routerLinkActive="active">Data</a>
+      </nav>
+    }
+    <button
+      type="button"
+      class="theme-toggle"
+      [attr.aria-pressed]="themeService.isDark()"
+      [title]="themeService.isDark() ? 'Switch to light mode' : 'Switch to dark mode'"
+      (click)="themeService.toggle()"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.75"
+        aria-hidden="true"
+      >
+        <path d="M20.5 13.2A8.5 8.5 0 0 1 10.8 3.5a8.5 8.5 0 1 0 9.7 9.7Z" />
+      </svg>
+      <span>Dark mode</span>
+    </button>
+  </div>
+</header>
+
 @if (persistenceSyncService.needsSetup()) {
   <main class="app-content"><app-data-backup-page [isSetup]="true" /></main>
 } @else {
-  <header class="app-header">
-    <a routerLink="/" class="brand" aria-label="MacroMark home">MacroMark</a>
-    <nav class="desktop-nav" aria-label="Main navigation">
-      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-        >Today</a
-      >
-      <a routerLink="/foods" routerLinkActive="active">Foods</a>
-      <a routerLink="/history" routerLinkActive="active">History</a>
-      <a routerLink="/data" routerLinkActive="active">Data</a>
-    </nav>
-  </header>
-
   @if (persistenceSyncService.isHosted()) {
     <a
       routerLink="/data"

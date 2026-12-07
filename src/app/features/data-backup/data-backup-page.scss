@@ -79,8 +79,8 @@ p {
   font-size: 0.875rem;
 }
 .save-state--pending {
-  background: #fff2d9;
-  color: #714b00;
+  background: var(--warning-soft);
+  color: var(--warning-ink);
 }
 .destination-card p,
 .decision-card p,
@@ -89,7 +89,7 @@ p {
   color: var(--muted);
 }
 .decision-card {
-  border-color: #dbac56;
+  border-color: var(--warning-border);
 }
 .button-row {
   align-items: center;

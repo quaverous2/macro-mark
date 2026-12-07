@@ -5,6 +5,23 @@
     <title>MacroMark</title>
     <base href="/" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // Apply the saved theme before rendering to avoid a light flash on dark-mode reloads.
+      (() => {
+        let theme;
+        try {
+          theme = localStorage.getItem('macro-mark-theme');
+        } catch {
+          // Fall back to the device preference when browser storage is unavailable.
+        }
+        document.documentElement.dataset.theme =
+          theme === 'light' || theme === 'dark'
+            ? theme
+            : window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+      })();
+    </script>
     <link rel="icon" type="image/x-icon" href="favicon.ico" />
     <link rel="manifest" href="manifest.webmanifest" />
   </head>
