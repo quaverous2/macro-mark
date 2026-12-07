@@ -4,6 +4,7 @@ import { Food, FoodNutrition } from '../domain/food';
 import { foodSchema } from '../domain/food.schema';
 import { FOOD_DATABASE } from './macro-mark.database';
 import { PersistenceSyncService } from './persistence-sync.service';
+import { recordLocalMutation } from './storage-settings.repository';
 
 export class DuplicateFoodNameError extends Error {
   constructor(name: string) {
@@ -50,7 +51,15 @@ export class FoodRepository {
     });
 
     try {
-      await this.database.foods.add(food);
+      await this.database.transaction(
+        'rw',
+        this.database.foods,
+        this.database.storageSettings,
+        async () => {
+          await this.database.foods.add(food);
+          await recordLocalMutation(this.database.storageSettings);
+        },
+      );
       this.persistenceSyncService.notifyLocalChange();
       return food;
     } catch (error) {
@@ -63,48 +72,60 @@ export class FoodRepository {
   }
 
   async update(id: string, values: NewFood): Promise<Food> {
-    const food = await this.database.transaction('rw', this.database.foods, async () => {
-      const existingFood = await this.database.foods.get(id);
-      if (existingFood === undefined) {
-        throw new FoodNotFoundError();
-      }
-
-      const name = values.name.trim();
-      const normalizedName = normalizeFoodName(name);
-      const food = foodSchema.parse({
-        ...values,
-        id,
-        name,
-        normalizedName,
-        createdAt: existingFood.createdAt,
-        updatedAt: new Date(),
-      });
-
-      try {
-        await this.database.foods.put(food);
-        return food;
-      } catch (error) {
-        if (error instanceof Dexie.ConstraintError) {
-          throw new DuplicateFoodNameError(food.name);
+    const food = await this.database.transaction(
+      'rw',
+      this.database.foods,
+      this.database.storageSettings,
+      async () => {
+        const existingFood = await this.database.foods.get(id);
+        if (existingFood === undefined) {
+          throw new FoodNotFoundError();
         }
 
-        throw error;
-      }
-    });
+        const name = values.name.trim();
+        const normalizedName = normalizeFoodName(name);
+        const food = foodSchema.parse({
+          ...values,
+          id,
+          name,
+          normalizedName,
+          createdAt: existingFood.createdAt,
+          updatedAt: new Date(),
+        });
+
+        try {
+          await this.database.foods.put(food);
+          await recordLocalMutation(this.database.storageSettings);
+          return food;
+        } catch (error) {
+          if (error instanceof Dexie.ConstraintError) {
+            throw new DuplicateFoodNameError(food.name);
+          }
+
+          throw error;
+        }
+      },
+    );
 
     this.persistenceSyncService.notifyLocalChange();
     return food;
   }
 
   async remove(id: string): Promise<void> {
-    await this.database.transaction('rw', this.database.foods, async () => {
-      const food = await this.database.foods.get(id);
-      if (food === undefined) {
-        throw new FoodNotFoundError();
-      }
+    await this.database.transaction(
+      'rw',
+      this.database.foods,
+      this.database.storageSettings,
+      async () => {
+        const food = await this.database.foods.get(id);
+        if (food === undefined) {
+          throw new FoodNotFoundError();
+        }
 
-      await this.database.foods.delete(id);
-    });
+        await this.database.foods.delete(id);
+        await recordLocalMutation(this.database.storageSettings);
+      },
+    );
 
     this.persistenceSyncService.notifyLocalChange();
   }

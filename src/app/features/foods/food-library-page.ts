@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { PersistenceSyncService } from '../../core/persistence/persistence-sync.service';
 import { RouterLink } from '@angular/router';
 import { Food } from '../../core/domain/food';
 import { NutritionTotals } from '../../core/nutrition/daily-nutrition-calculations';
@@ -16,6 +24,7 @@ import { NutritionRow } from '../../shared/nutrition-row/nutrition-row';
 })
 export class FoodLibraryPage {
   private readonly foodRepository = inject(FoodRepository);
+  private readonly persistence = inject(PersistenceSyncService);
   private readonly toastService = inject(ToastService);
 
   readonly foods = signal<Food[]>([]);
@@ -28,13 +37,14 @@ export class FoodLibraryPage {
   readonly filteredFoods = computed(() => {
     const searchTerm = this.searchTerm().trim().toLocaleLowerCase();
 
-    return this.foods().filter((food) =>
-      food.name.toLocaleLowerCase().includes(searchTerm),
-    );
+    return this.foods().filter((food) => food.name.toLocaleLowerCase().includes(searchTerm));
   });
 
   constructor() {
-    void this.loadFoods();
+    effect(() => {
+      this.persistence.dataRevision();
+      void this.loadFoods();
+    });
   }
 
   protected updateSearchTerm(value: string): void {

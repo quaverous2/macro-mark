@@ -11,6 +11,7 @@ const databaseMock = vi.hoisted(() => ({
     put: vi.fn(),
   },
   transaction: vi.fn(),
+  storageSettings: { get: vi.fn().mockResolvedValue(undefined), put: vi.fn() },
 }));
 
 import { FoodNotFoundError, FoodRepository } from './food.repository';
@@ -33,7 +34,12 @@ describe('FoodRepository mutations', () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     databaseMock.transaction.mockImplementation(
-      async (_mode: unknown, _table: unknown, operation: () => Promise<unknown>) => operation(),
+      async (
+        _mode: unknown,
+        _table: unknown,
+        _settings: unknown,
+        operation: () => Promise<unknown>,
+      ) => operation(),
     );
     persistenceSyncService = { notifyLocalChange: vi.fn() };
 

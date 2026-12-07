@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { LocalFileHandle } from './file-system-access';
 import { database } from './macro-mark.database';
 
-export type StorageProviderKind = 'device' | 'file' | 'google-sheets';
+export type StorageProviderKind = 'device' | 'file' | 'server' | 'google-sheets';
 
 export interface StorageSettings {
   id: 'storage';
@@ -11,14 +11,22 @@ export interface StorageSettings {
   fileHandle?: LocalFileHandle;
   fileName?: string;
   hasPendingChanges: boolean;
+  changeSequence?: number;
+  serverRevision?: string;
+  lastSyncedAt?: Date;
+  pendingRestore?: boolean;
   updatedAt: Date;
 }
 
 const storageSettingsSchema = z.object({
   id: z.literal('storage'),
-  provider: z.enum(['device', 'file', 'google-sheets']),
+  provider: z.enum(['device', 'file', 'server', 'google-sheets']),
   fileName: z.string().min(1).max(255).optional(),
   hasPendingChanges: z.boolean(),
+  changeSequence: z.number().int().nonnegative().optional(),
+  serverRevision: z.string().min(1).optional(),
+  lastSyncedAt: z.date().optional(),
+  pendingRestore: z.boolean().optional(),
   updatedAt: z.date(),
 });
 
@@ -31,7 +39,9 @@ export class StorageSettingsRepository {
     const settings = storageSettingsSchema.parse(storedSettings);
     return {
       ...settings,
-      ...(isLocalFileHandle(storedSettings.fileHandle) ? { fileHandle: storedSettings.fileHandle } : {}),
+      ...(isLocalFileHandle(storedSettings.fileHandle)
+        ? { fileHandle: storedSettings.fileHandle }
+        : {}),
     };
   }
 
@@ -46,6 +56,19 @@ export class StorageSettingsRepository {
   }
 }
 
+export async function recordLocalMutation(table: typeof database.storageSettings): Promise<void> {
+  const settings = await table.get('storage');
+  if (settings === undefined) return;
+  await table.put({
+    ...settings,
+    changeSequence: (settings.changeSequence ?? 0) + 1,
+    hasPendingChanges: settings.provider === 'server' || settings.provider === 'file',
+    updatedAt: new Date(),
+  });
+}
+
 function isLocalFileHandle(value: unknown): value is LocalFileHandle {
-  return typeof value === 'object' && value !== null && 'getFile' in value && 'createWritable' in value;
+  return (
+    typeof value === 'object' && value !== null && 'getFile' in value && 'createWritable' in value
+  );
 }

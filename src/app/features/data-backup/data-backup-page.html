@@ -1,67 +1,258 @@
 <section class="data-backup-page">
   <header class="page-header">
-    <div>
-      <p class="eyebrow">{{ isSetup() ? 'Welcome' : 'Data & backup' }}</p>
-      <h1>{{ isSetup() ? 'Choose where your data lives' : 'Your data destination' }}</h1>
-    </div>
+    <p class="eyebrow">
+      {{
+        persistenceSyncService.isHosted()
+          ? 'Private server'
+          : isSetup()
+            ? 'Welcome'
+            : 'Data & backup'
+      }}
+    </p>
+    <h1>
+      {{
+        persistenceSyncService.isHosted()
+          ? 'Your data, across your devices'
+          : isSetup()
+            ? 'Choose where your data lives'
+            : 'Data & backup'
+      }}
+    </h1>
   </header>
 
-  @if (isSetup()) {
-    <p class="intro">Choose an option now. You can change it later without losing the data on this device.</p>
+  @if (actionError()) {
+    <p class="state-message--error" role="alert">{{ actionError() }}</p>
   }
 
-  @if (actionError()) { <p class="state-message state-message--error" role="alert">{{ actionError() }}</p> }
-
-  @if (pendingFileImport(); as pendingImport) {
-    <section class="decision-card">
-      <h2>Use “{{ pendingImport.fileHandle.name }}”?</h2>
-      <p>Choose which data should become the source of truth. This is never done automatically.</p>
-      <div class="button-row">
-        <button type="button" class="button button--primary" (click)="useFileData()">Use file data</button>
-        <button type="button" class="button button--secondary" (click)="replaceFileWithDeviceData()">Replace file with device data</button>
-        <button type="button" class="text-button" (click)="cancelFileImport()">Cancel</button>
+  @if (persistenceSyncService.isHosted()) {
+    <p class="intro">
+      Your foods and daily logs are saved together on this server. Open this same address on your
+      other devices to continue where you left off.
+    </p>
+    <section class="server-card" aria-label="Server storage">
+      <div class="storage-heading">
+        <span class="storage-icon" aria-hidden="true">▤</span>
+        <div>
+          <h2>One shared copy</h2>
+          <p>Available on your private network</p>
+        </div>
       </div>
+      <div
+        class="save-state"
+        role="status"
+        [class.save-state--pending]="persistenceSyncService.status() !== 'synced'"
+      >
+        <strong>{{ persistenceSyncService.statusLabel() }}</strong>
+        @if (persistenceSyncService.settings()?.lastSyncedAt; as savedAt) {
+          <span>Last saved {{ savedAt | date: 'medium' }}</span>
+        }
+      </div>
+      <p class="notice">
+        This browser also keeps a local copy. If the server is unavailable, changes stay here until
+        they can be uploaded.
+      </p>
+      @if (persistenceSyncService.detail()) {
+        <p class="state-message--error">{{ persistenceSyncService.detail() }}</p>
+      }
+      @if (persistenceSyncService.status() !== 'conflict') {
+        <button
+          class="button button--secondary"
+          type="button"
+          (click)="retry()"
+          [disabled]="isBusy() || persistenceSyncService.status() === 'syncing'"
+        >
+          {{ persistenceSyncService.status() === 'waiting' ? 'Retry upload' : 'Check for updates' }}
+        </button>
+      }
     </section>
+    @if (persistenceSyncService.status() === 'conflict') {
+      <section class="decision-card" aria-label="Resolve changes">
+        <h2>Two copies have different changes</h2>
+        <p>
+          Your changes are still on this device. Export a backup before choosing which complete copy
+          to keep.
+        </p>
+        @if (conflictDecision(); as decision) {
+          <p>
+            {{
+              decision === 'server'
+                ? 'Using the server copy will replace the unsent changes on this device.'
+                : 'Using this device’s copy will replace the server data for all your devices.'
+            }}
+          </p>
+          <div class="button-row">
+            <button
+              type="button"
+              class="button button--primary"
+              [disabled]="isBusy()"
+              (click)="confirmConflict()"
+            >
+              {{
+                decision === 'server' ? 'Confirm use server copy' : 'Confirm replace server data'
+              }}
+            </button>
+            <button type="button" class="text-button" (click)="conflictDecision.set(null)">
+              Cancel
+            </button>
+          </div>
+        } @else {
+          <div class="button-row">
+            <button
+              type="button"
+              class="button button--secondary"
+              (click)="exportBackup()"
+              [disabled]="isBusy()"
+            >
+              Export this device’s copy
+            </button>
+            <button
+              type="button"
+              class="button button--secondary"
+              (click)="conflictDecision.set('server')"
+            >
+              Use server copy
+            </button>
+            <button type="button" class="text-button" (click)="conflictDecision.set('device')">
+              Use this device’s copy
+            </button>
+          </div>
+        }
+      </section>
+    }
   } @else {
+    @if (isSetup()) {
+      <p class="intro">Save privately on this device. You can download a backup at any time.</p>
+    }
     <div class="destination-grid">
       <section class="destination-card">
         <h2>This device only</h2>
-        <p>Keep data in this browser’s local storage. You can export or add a backup destination later.</p>
-        <button type="button" class="button button--secondary" (click)="useThisDeviceOnly()">Use this device</button>
+        <p>
+          Save in this browser and use the app offline. Other devices keep their own separate data.
+        </p>
+        <button
+          type="button"
+          class="button button--secondary"
+          (click)="useThisDeviceOnly()"
+          [disabled]="isBusy()"
+        >
+          Use this device
+        </button>
       </section>
-
       <section class="destination-card">
-        <h2>Local file</h2>
-        <p>Keep a versioned JSON file in a location you choose. Automatic read/write is available in Chrome and Edge.</p>
+        <h2>Local backup file</h2>
+        <p>Automatically update a JSON file you choose on this device.</p>
         @if (supportsLocalFiles) {
           <div class="button-row">
-            <button type="button" class="button button--primary" (click)="createLocalFile()">Create backup file</button>
-            <button type="button" class="button button--secondary" (click)="selectExistingLocalFile()">Choose existing file</button>
+            <button
+              type="button"
+              class="button button--secondary"
+              (click)="createLocalFile()"
+              [disabled]="isBusy()"
+            >
+              Create backup file
+            </button>
+            <button
+              type="button"
+              class="text-button"
+              (click)="selectExistingLocalFile()"
+              [disabled]="isBusy()"
+            >
+              Choose existing file
+            </button>
           </div>
         } @else {
-          <p class="notice">Automatic local-file backup needs Chrome or Edge. This browser can still use device-only storage.</p>
+          <p class="notice">This browser supports manual export and restore below.</p>
         }
       </section>
-
-      <section class="destination-card destination-card--disabled">
-        <h2>Google Sheets</h2>
-        <p>Connect one spreadsheet containing Foods, Today, and History. This will be enabled once the Google OAuth client is configured.</p>
-        <span class="coming-soon">Next slice</span>
-      </section>
     </div>
+    @if (!isSetup()) {
+      <section class="sync-status" role="status">
+        <strong>{{ persistenceSyncService.statusLabel() }}</strong>
+        @if (persistenceSyncService.settings()?.fileName; as fileName) {
+          <span>{{ fileName }}</span>
+        }
+        @if (persistenceSyncService.detail()) {
+          <p class="state-message--error">{{ persistenceSyncService.detail() }}</p>
+        }
+        @if (persistenceSyncService.status() === 'attention') {
+          <button
+            class="button button--secondary"
+            type="button"
+            (click)="reconnectFile()"
+            [disabled]="isBusy()"
+          >
+            Reconnect file
+          </button>
+        }
+      </section>
+    }
   }
 
-  @if (!isSetup()) {
-    <section class="sync-status" aria-live="polite">
-      <span>Current status</span>
-      <strong>{{ statusLabel() }}</strong>
-      @if (persistenceSyncService.settings(); as settings) { <small>{{ settings.provider === 'file' ? settings.fileName : settings.provider === 'device' ? 'This device only' : 'Google Sheets' }}</small> }
-      @if (persistenceSyncService.status() === 'attention') {
-        <div class="button-row">
-          @if (persistenceSyncService.settings()?.provider === 'file') { <button type="button" class="button button--secondary" (click)="reconnectFile()">Reconnect file</button> }
-          <button type="button" class="button button--secondary" (click)="retry()">Retry sync</button>
-        </div>
-      }
+  @if (pendingImport(); as pending) {
+    <section class="decision-card" aria-label="Confirm restore">
+      <h2>Restore “{{ pending.name }}”?</h2>
+      <p>
+        {{ pending.document.foods.length }} foods and
+        {{ pending.document.history.length + (pending.document.today ? 1 : 0) }} daily logs.
+      </p>
+      <p>
+        {{
+          persistenceSyncService.isHosted()
+            ? 'This replaces the current data on this device and uploads the backup to your server. Other devices will see the restored data.'
+            : 'This replaces the foods and daily logs on this device.'
+        }}
+        Export your current data first if you want to keep it.
+      </p>
+      <div class="button-row">
+        <button
+          type="button"
+          class="button button--primary"
+          (click)="confirmImport()"
+          [disabled]="isBusy()"
+        >
+          Confirm restore
+        </button>
+        @if (pending.fileHandle) {
+          <button
+            type="button"
+            class="button button--secondary"
+            (click)="replaceFileWithDeviceData()"
+            [disabled]="isBusy()"
+          >
+            Replace file with device data
+          </button>
+        }
+        <button type="button" class="text-button" (click)="pendingImport.set(undefined)">
+          Cancel
+        </button>
+      </div>
     </section>
   }
+
+  <section class="backup-tools" aria-label="Portable backups">
+    <h2>A backup you can keep</h2>
+    <p>
+      Export everything as JSON, or restore a MacroMark backup. These files also work with the
+      standalone app.
+    </p>
+    <div class="button-row">
+      <button
+        type="button"
+        class="button button--secondary"
+        (click)="exportBackup()"
+        [disabled]="isBusy()"
+      >
+        Export JSON
+      </button>
+      <label class="button button--secondary" for="backup-file">Restore backup</label>
+      <input
+        id="backup-file"
+        class="file-input"
+        type="file"
+        accept=".json,application/json"
+        (change)="selectBackup($event)"
+        [disabled]="isBusy()"
+      />
+    </div>
+  </section>
 </section>

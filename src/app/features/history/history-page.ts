@@ -1,4 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { PersistenceSyncService } from '../../core/persistence/persistence-sync.service';
 import { RouterLink } from '@angular/router';
 import { DailyFoodEntry, DailyLog } from '../../core/domain/daily-log';
 import {
@@ -17,23 +25,31 @@ import { DailyLogRepository, getLocalDateKey } from '../../core/persistence/dail
 })
 export class HistoryPage {
   private readonly dailyLogRepository = inject(DailyLogRepository);
+  private readonly persistence = inject(PersistenceSyncService);
 
   readonly logs = signal<DailyLog[]>([]);
   readonly expandedDates = signal<ReadonlySet<string>>(new Set());
   readonly isLoading = signal(true);
   readonly loadError = signal<string | null>(null);
-  readonly completedEntries = computed(() =>
-    new Map(this.logs().map((log) => [log.date, log.entries.filter((entry) => entry.amountGrams > 0)])),
+  readonly completedEntries = computed(
+    () =>
+      new Map(
+        this.logs().map((log) => [log.date, log.entries.filter((entry) => entry.amountGrams > 0)]),
+      ),
   );
 
   constructor() {
-    void this.loadHistory();
+    effect(() => {
+      this.persistence.dataRevision();
+      void this.loadHistory();
+    });
   }
 
   protected toggleDate(date: string): void {
     this.expandedDates.update((expandedDates) => {
       const nextDates = new Set(expandedDates);
-      nextDates.has(date) ? nextDates.delete(date) : nextDates.add(date);
+      if (nextDates.has(date)) nextDates.delete(date);
+      else nextDates.add(date);
       return nextDates;
     });
   }

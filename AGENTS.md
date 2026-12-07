@@ -2,7 +2,7 @@
 
 ## Product boundary
 
-MacroMark is a private, local-first nutrition tracker. Version 1 works fully offline, requires no account, and has no backend. Do not introduce Spring Boot, cloud databases, authentication, analytics, advertising, coaching, social features, or synchronization unless the user explicitly changes the product decision.
+MacroMark is a private, local-first nutrition tracker. The standalone version works fully offline and requires no account or backend. An optional, explicitly authorized single-user Node.js server persists one JSON document for the user's devices on their private Tailscale network. Static hosting, including GitHub Pages, must remain independently usable. Do not introduce Spring Boot, cloud databases, authentication, analytics, advertising, coaching, social features, or third-party synchronization unless the user explicitly changes the product decision.
 
 The user owns their data. JSON export/import is a first-class capability before any third-party backup. Never add credentials, API keys, or hidden network calls to the core tracking flow.
 
@@ -35,6 +35,8 @@ Use Angular standalone components, strict TypeScript, signals for local UI state
 Organize code by feature, with shared domain types and pure calculation functions separate from Angular UI and Dexie persistence. Components must not query Dexie tables directly. Access local storage through narrow repository or service interfaces so persistence can be tested and evolved independently.
 
 Use Dexie only for IndexedDB persistence. Every schema change needs an explicit database version and migration. Use Zod at untrusted boundaries: JSON import, persisted-record hydration, and any future OCR output. Do not silently discard invalid imported data; provide actionable validation errors.
+
+The optional server uses the shared backup schema, revision-checked writes, and atomic file replacement. Keep Node-only code under `server/`, outside the Angular bundle. Record local changes and their pending-upload state in the same IndexedDB transaction. Never overwrite a pending local copy during refresh or silently resolve a conflict.
 
 ## Nutrition and history invariants
 

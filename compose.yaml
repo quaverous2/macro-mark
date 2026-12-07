@@ -1,0 +1,19 @@
+services:
+  macro-mark:
+    build: .
+    image: macro-mark:local
+    container_name: macro-mark
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:4300:4300'
+    environment:
+      TZ: Europe/Zurich
+    volumes:
+      - macro-mark-data:/data
+    init: true
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  macro-mark-data:
+    name: macro-mark-data

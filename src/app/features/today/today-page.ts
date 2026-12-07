@@ -1,9 +1,23 @@
-import { ChangeDetectionStrategy, Component, ElementRef, HostListener, ViewChild, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  HostListener,
+  ViewChild,
+  computed,
+  effect,
+  inject,
+  signal,
+} from '@angular/core';
+import { PersistenceSyncService } from '../../core/persistence/persistence-sync.service';
 import { FormControl, ReactiveFormsModule, ValidatorFn } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { DailyFoodEntry } from '../../core/domain/daily-log';
 import { Food } from '../../core/domain/food';
-import { calculateDailyTotals, calculateEntryNutrition } from '../../core/nutrition/daily-nutrition-calculations';
+import {
+  calculateDailyTotals,
+  calculateEntryNutrition,
+} from '../../core/nutrition/daily-nutrition-calculations';
 import { formatNutritionValue } from '../../core/nutrition/nutrition-calculations';
 import { DailyLogRepository, getLocalDateKey } from '../../core/persistence/daily-log.repository';
 import { FoodRepository } from '../../core/persistence/food.repository';
@@ -11,7 +25,10 @@ import { NutritionRow } from '../../shared/nutrition-row/nutrition-row';
 
 const amountValidator: ValidatorFn = (control) => {
   const value = control.value;
-  return Number.isFinite(value) && value >= 0 && value <= 10_000 && Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
+  return Number.isFinite(value) &&
+    value >= 0 &&
+    value <= 10_000 &&
+    Math.abs(value * 100 - Math.round(value * 100)) < 1e-8
     ? null
     : { amount: true };
 };
@@ -27,6 +44,7 @@ export class TodayPage {
   @ViewChild('foodPicker') private foodPicker?: ElementRef<HTMLElement>;
 
   private readonly foodRepository = inject(FoodRepository);
+  private readonly persistence = inject(PersistenceSyncService);
   private readonly dailyLogRepository = inject(DailyLogRepository);
   private dateKey = getLocalDateKey();
   private readonly amountControls = new Map<string, FormControl<number>>();
@@ -47,7 +65,11 @@ export class TodayPage {
   });
 
   constructor() {
-    void this.loadToday();
+    effect(() => {
+      this.persistence.dataRevision();
+      this.amountControls.clear();
+      void this.loadToday();
+    });
   }
 
   @HostListener('document:visibilitychange')
@@ -62,7 +84,9 @@ export class TodayPage {
     this.pickerSearch.set('');
   }
 
-  protected updatePickerSearch(value: string): void { this.pickerSearch.set(value); }
+  protected updatePickerSearch(value: string): void {
+    this.pickerSearch.set(value);
+  }
 
   protected closePicker(): void {
     this.isPickerOpen.set(false);
@@ -71,7 +95,8 @@ export class TodayPage {
 
   @HostListener('document:click', ['$event'])
   protected closePickerOnOutsideClick(event: MouseEvent): void {
-    if (!this.isPickerOpen() || this.foodPicker?.nativeElement.contains(event.target as Node)) return;
+    if (!this.isPickerOpen() || this.foodPicker?.nativeElement.contains(event.target as Node))
+      return;
     this.closePicker();
   }
 
@@ -100,9 +125,9 @@ export class TodayPage {
   protected async updateAmount(entryId: string, amount: number): Promise<void> {
     if (await this.refreshForDateChange()) return;
     if (this.amountControl(entryId).invalid) return;
-    this.entries.update((entries) => entries.map((entry) =>
-      entry.id === entryId ? { ...entry, amountGrams: amount } : entry,
-    ));
+    this.entries.update((entries) =>
+      entries.map((entry) => (entry.id === entryId ? { ...entry, amountGrams: amount } : entry)),
+    );
     this.queueAmountSave(entryId, amount);
   }
 
@@ -136,7 +161,10 @@ export class TodayPage {
 
   private async loadToday(): Promise<void> {
     try {
-      const [foods, log] = await Promise.all([this.foodRepository.listNewest(), this.dailyLogRepository.get(this.dateKey)]);
+      const [foods, log] = await Promise.all([
+        this.foodRepository.listNewest(),
+        this.dailyLogRepository.get(this.dateKey),
+      ]);
       this.foods.set(foods);
       this.setEntries(log?.entries ?? []);
     } catch {
@@ -150,14 +178,20 @@ export class TodayPage {
     this.entries.set(entries);
     for (const entry of entries) {
       if (!this.amountControls.has(entry.id)) {
-        this.amountControls.set(entry.id, new FormControl(entry.amountGrams, { nonNullable: true, validators: [amountValidator] }));
+        this.amountControls.set(
+          entry.id,
+          new FormControl(entry.amountGrams, { nonNullable: true, validators: [amountValidator] }),
+        );
       }
     }
   }
 
   private queueAmountSave(entryId: string, amount: number): void {
     this.clearAmountSave(entryId);
-    this.saveTimers.set(entryId, setTimeout(() => void this.persistAmount(entryId, amount), 300));
+    this.saveTimers.set(
+      entryId,
+      setTimeout(() => void this.persistAmount(entryId, amount), 300),
+    );
   }
 
   private clearAmountSave(entryId: string): void {
